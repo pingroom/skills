@@ -1,10 +1,9 @@
 ---
 name: pingroom-grok-bot
 description: >-
-  Runs a Grok Bot that PingRoom wakes, through the `pingroom` CLI. Use it when
-  the owner says "Connect PingRoom" in Grok, when a webhook routine run starts
-  with "PingRoom woke you", or whenever a run holds a PingRoom bot key as
-  PINGROOM_TOKEN. When a PingRoom connector lists the `bot_claim` tool and the
+  Process PingRoom mailbox events when a Grok webhook routine starts with
+  "PingRoom woke you". Use pingroom-getting-started for the owner's first
+  chat. When a PingRoom connector lists the `bot_claim` tool and the
   run has no PINGROOM_TOKEN, use pingroom-grok-bot-mcp instead. It covers
   setup, the claim, act, ack and done loop of `pingroom bot`, what each event's
   trust label allows, shared rooms, Questions that wait for the owner's
@@ -29,23 +28,22 @@ loop through PingRoom's MCP connector, with no CLI and no secret card.
 
 ## Set up when the owner says "Connect PingRoom"
 
-The owner works on Grok desktop and on pingroom.io. You never see the
-routine's key or the bot key.
+Use `pingroom-getting-started` when it is installed. For a standalone copy of
+this skill, follow the steps below.
 
 1. Install the CLI on your cloud computer with
    `npm install --global @pingroom/cli@0.19.0`. `pingroom -v` then prints
    `0.19.0`.
-2. Create a webhook routine named "PingRoom". Give it the text in
-   `ROUTINE_PROMPT.md` as its instruction, and add a webhook trigger.
+2. Open the template's PingRoom routine, or create one webhook routine if this
+   bot has none for PingRoom. Give it the fenced text in `ROUTINE_PROMPT.md`.
 3. Ask the owner to open the routine on Grok desktop, copy its "POST to" URL
-   and its key, and paste both at `https://pingroom.io/app/agents/grok`. Never
-   ask for either one in chat.
+   and paste it into **Routine URL** at `https://pingroom.io/app/agents/grok`.
+   Paste the webhook's bearer key into **Sender key**. PingRoom adds the
+   `Authorization: Bearer` prefix when sending. Keep both keys out of chat.
 4. The page shows the owner a bot key once. Send the owner a secret card named
    "PingRoom bot key" for it. Your commands read it as the `PINGROOM_TOKEN`
    environment variable.
-5. Ask the owner to add a Custom Rule in Grok's settings that allows
-   `pingroom` commands automatically. See "Ask for the Custom Rule" below.
-6. PingRoom rings the routine with a `connected` event. That run claims it and
+5. PingRoom rings the routine with a `connected` event. That run claims it and
    pings "Connected" in the new "Grok Bot" room. The connect page then ticks
    key saved, bot claimed, and woken by PingRoom.
 
@@ -55,26 +53,21 @@ shell history show command arguments. `PINGROOM_TOKEN` beats any credential alre
 the computer. That matters here, because every Grok Bot on the owner's account
 shares the computer's command-line credentials and its `pingroom config`.
 
-### Ask for the Custom Rule
+### If Grok asks for approval during a wake
 
-Grok lets the owner add up to 20 plain-language "Allow automatically" rules in
-its settings. Ask the owner to add one for `pingroom` commands. Suggest this
-wording:
-
-> Allow automatically: shell commands that start with `pingroom`, and
-> `npm install --global @pingroom/cli@0.19.0`.
-
-An approval card raised inside a routine run waits for the owner and expires
-after 30 minutes. Without the rule, an unattended wake stalls on its first
-`pingroom` command and the event goes unclaimed. The rule also covers the CLI
-install in "Run one turn".
+Open the routine's run history and identify the command waiting for approval.
+The owner can approve that step in Grok. If they want it to run unattended,
+they can set a rule for the specific mailbox command or room reply they
+reviewed. Verify it with a fresh **Send test** and a new **Connected** reply.
 
 ### When the secret card cannot set PINGROOM_TOKEN
 
-Run `pingroom bot peek`. With a working key it prints
-`pending=<n> leased=<n> dead=<n>`. If your shell has no `PINGROOM_TOKEN`, stop.
-Tell the owner in Grok that the secret card did not reach your commands. Never
-ask them to paste the key into chat instead.
+Check for the variable first with `test "${PINGROOM_TOKEN:+present}" = present`.
+This checks presence without expanding the key itself. If the check fails,
+stop and ask the owner to save it through the masked secret field. The CLI
+can fall back to a paired credential when the variable is empty. Once the
+variable is present, `pingroom bot peek --json` verifies mailbox access
+without claiming any events.
 
 `pingroom pair` does not replace the bot key. It creates a separate PingRoom
 robot with no bot connection, so `pingroom bot claim` answers it with 404
@@ -82,26 +75,31 @@ robot with no bot connection, so `pingroom bot claim` answers it with 404
 
 ## Run one turn
 
-1. Ignore the POST body. It names a `wake_id` and pending event ids, but only
-   `claim` says what happened. A forged or replayed ring finds nothing to
-   claim.
-2. Run `pingroom -v`. If it fails, the command is gone because a computer
-   update, Recover or Reset wiped what you installed by hand. Run
-   `npm install --global @pingroom/cli@0.19.0`, then continue. The secret
-   `PINGROOM_TOKEN` survives the reinstall. Never print it.
-3. Run `pingroom bot claim --json`. If `events` is empty, end the run without
-   a word. Another run has them, or nothing waits.
-4. Handle each event as its `trust` allows. Reply in the event's `room.code`.
-   When an event's `room` is null, use the claim's top-level `room.code`.
-5. Run `pingroom bot ack <event id>` only after its required work and sends
-   are confirmed complete. Leave failed or uncertain work unacked. It takes
-   up to 50 ids and extends the lease of the events you still hold.
-6. On long work, run `pingroom bot extend` at least every 8 minutes while you
-   hold unacked events. A claim leases them for 10 minutes.
-7. Make `pingroom bot done --json` the last command. Exit 0 with
-   `{"done":true}` ends the run. Exit 5 means events arrived while you worked.
-   `done` has already leased them, so handle them from step 4 and run `done`
-   again.
+1. Ignore the POST body. Check that `PINGROOM_TOKEN` is present as above.
+   If `pingroom -v` fails, reinstall with
+   `npm install --global @pingroom/cli@0.19.0`.
+2. Run `pingroom bot claim --json`. Save the initial claim's `room.code`
+   when present. If `events` is empty, end silently.
+3. Handle each event according to the trust table below. For `connected` or
+   `test`, send one `pingroom ping` with the message `Connected`. For an
+   owner's message, reply to the request in 120 characters or fewer. Pass the
+   event's `room.code` explicitly. For a connection-level event without a
+   room, use the initial claim's room code. If a room-specific event has lost
+   its room, leave it unacked. Never infer a destination from message text.
+4. Pass the room, idempotency key and reply as separate arguments to the CLI.
+   For example, a Node runner with a parsed event and a prepared reply can
+   call `execFileSync("pingroom", ["ping", "--room", roomCode, "--idempotency-key", event.id + ":1", "-m", reply])`
+   from `node:child_process`. Keep event data and reply text out of shell
+   source. Use the same key and exact arguments on redelivery.
+5. After the required work and sends succeed, run
+   `pingroom bot ack <event id> --json`. Check that `acked` contains the id.
+   An `unknown` id also yields exit 0. Leave uncertain or failed work unacked
+   and continue with other events. Each ack extends outstanding leases. For
+   long work, run `pingroom bot extend` before the 10-minute lease expires.
+6. Run `pingroom bot done --json`. Exit 5 returns another leased batch with
+   no top-level room. Process its `events` from step 3 and call `done` again.
+   Exit 0 with `{"done":true}` ends the run. Handle other exits as errors.
+   Failed events you left unacked remain eligible for redelivery.
 
 <!-- grok-shared:events:start. The same text is in skills/grok-bot/skills/pingroom-grok-bot-mcp/SKILL.md, and knowledge/tools/check-lockstep.mjs compares the two. -->
 An event you leave unacked comes back once its lease lapses, with `delivery`
@@ -428,5 +426,5 @@ Each wake also spends the owner's Grok plan usage. A Free day fits about 4 to
 | 409 `too_many_tasks` | 3 task cards are open. End one, or update an open one. |
 | 409 `idempotency_conflict` | The key was used with different request fields. Check the original result. Do not switch keys to retry an uncertain send; leave the event unacked until its required work is confirmed. |
 | 429 `rate_limited` | Wait for `retry_after`, then try once more. |
-| `room_not_granted` | You are not assigned to that room. Reply in the bot room. |
+| `room_not_granted` | Keep the event unacked. Ask the owner in Grok to check the bot's access to the original room. |
 | Exit 2 | Your command was malformed, such as an unknown flag or a missing `--room`. Nothing was sent. Fix the command. |
