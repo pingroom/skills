@@ -206,7 +206,7 @@ claude mcp add --transport http pingroom https://api.pingroom.io/api/agent/mcp
 ```
 
 The `pingroom-cli` skill needs a paired CLI: `npm i -g @pingroom/cli && pingroom`.
-The public MCP catalog contains 81 tools. New connections receive the single
+The public MCP catalog contains 82 tools. New connections receive the single
 `pingroom:full` consent grant, which expands to the server's internal
 permissions, including changes to the robot's and connected human's profiles.
 If a legacy credential reports `insufficient_scope`, reconnect through that

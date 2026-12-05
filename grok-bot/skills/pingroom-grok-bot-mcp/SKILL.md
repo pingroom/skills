@@ -37,7 +37,7 @@ you do depends on the credential your connector sends.
 
 - A custom connector whose `Authorization` header is `Bearer <bot key>` is your
   Grok Bot. It lists `bot_claim`, `bot_ack`, `bot_extend`, `bot_done` and
-  `bot_peek` after the 81 public tools. Use it for every call in a run.
+  `bot_peek` after the 82 public tools. Use it for every call in a run.
 - A connector that signed in with OAuth, such as the one the PingRoom plugin
   installs, is an ordinary PingRoom robot. It never lists the mailbox tools,
   PingRoom never wakes you for it, and what it sends is not from Grok Bot.
