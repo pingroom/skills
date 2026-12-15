@@ -12,7 +12,8 @@ description: >-
   phone", "ask me before deploying", "ping the team", "notify me", "send me the
   report", or "show progress on my lock screen" all mean this skill. Also use it
   when writing scripts or CI that must alert a person, and for managing PingRoom
-  rooms, webhooks, quick actions, or the connected agent profile.
+  rooms, webhooks, quick actions, the connected agent profile, or PingRoom Pro
+  subscriptions and payment links.
 ---
 
 # PingRoom: reach a human, get a real answer
@@ -533,6 +534,35 @@ room, unless they asked for exactly that.
   and scheduled pings in rooms the account owns (they are sent as the owner).
   To hear your human, `ask_question` and `wait_for_answer`.
 
+## When a task needs PingRoom Pro
+
+Read the error's `upgrade` details and offer a free option if one fits. Check
+`connection_info` → `owner.id` and `get_profile` → `is_pro`. Only the connected
+account gets Pro. Quick Ping slots 5–16, page layout and webhook buttons need
+the **room owner** on Pro. If that's someone else, explain who needs to upgrade.
+
+Confirm the account and get the human's consent to **$9.99 USD monthly** or
+**$49.99 USD yearly**, renewing until canceled. If they want a link, call
+`create_payment_link` with their public User ID and chosen interval, e.g.
+`{"user_id":"ABCDEF123456","interval":"monthly"}`. Check the returned account,
+price and interval. Share the Stripe Checkout `url` privately with the payer.
+The call itself charges nothing. The same plan reuses an open link for up to
+24 hours. If the tool is unavailable, send them to
+[Billing](https://pingroom.io/app/billing), where they can also manage or cancel.
+
+If they ask you to subscribe, use a paired [PingRoom CLI from GitHub main](https://github.com/pingroom/cli/tree/main)
+on their machine with Chrome and a signed-in Stripe Link CLI (`@stripe/link-cli`).
+npm 0.19.0 lacks this feature. Use
+`pingroom pro --monthly --link --user <public-user-id> --json` or switch to
+`--yearly` for annual billing. Keep it running and read one JSON event per line.
+On `approval_required`, privately show the payer `approval_url` to approve the
+first payment and renewals. Have them finish any review or bank checks in Chrome.
+Stop on denial. If Link is unavailable before approval, offer ordinary Stripe
+Checkout. Never ask for card details, verification codes or payment tokens.
+
+After payment, confirm `get_profile.is_pro` before resuming the blocked task.
+If status is uncertain, check Billing and any pending Link request before retrying.
+
 ## Error handling
 
 Tool failures come back as `isError: true` with a JSON `{code, message}`. Act
@@ -540,7 +570,7 @@ on the code, don't retry blindly:
 
 | code | Meaning → what to do |
 |---|---|
-| `pro_required` | Attachments need Pro. Say so; don't loop. |
+| `pro_required` | Check which account needs Pro. For an attachment, offer plain text if suitable. |
 | `pro_feature_required` | `create_webhook` / `update_webhook` on a free account that already has its one enabled incoming webhook; the message names the room holding it. Tell the human to turn that one off or upgrade, or create this one with `enabled: false`. Don't loop. |
 | `room_not_granted` | Room is outside this agent's grant. Ask the human to add it under Connected Agents, or pick a granted room. |
 | `insufficient_scope` | The token uses a legacy partial grant. Follow the disconnect and reconnect flow once for full access, then verify the expected identity. |
@@ -549,6 +579,10 @@ on the code, don't retry blindly:
 | `attachment_too_large` | Over the MCP result cap — use `pingroom attachment get <id> --out …`. |
 | `validation_failed` | Read the message; commonly a public room with no other member, an unsupported room type, or a length cap. |
 | `free_limit_reached` / HTTP 402 | A free account used its daily allowance. Honour `retry_after`, which can be hours away, or tell the human they can upgrade to Pro. Don't loop on it. |
+| `user_mismatch` | Recheck the connected account with `connection_info`. Keep the User ID check in place. |
+| `already_subscribed` / `payment_update_required` | Check the existing subscription in Billing. The payer may need to update their payment method. |
+| `email_required` | Have the human add an email address to their profile first. |
+| `stripe_unavailable` | Checkout is temporarily unavailable. Try later. |
 | `rate_limited` / HTTP 429 | Back off; respect `retry_after` / Retry-After. Never hot-loop a wait tool — they long-poll server-side already. |
 | `not_ping_owner` / `notification_not_found` | `replace_notification` only edits a ping this connection sent, in the room you named. Use the `id` `broadcast` returned. |
 | `replace_window_closed` / `replace_limit_reached` | The ping is 24 hours old or has been replaced 20 times. Send a new ping instead (with `replace_key`, the next send starts a new one by itself). |

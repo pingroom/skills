@@ -234,23 +234,44 @@ reconnect the credential to authorize code redemption; `pingroom:full` includes
 
 ## Get a payment link for PingRoom Pro
 
+Use [GitHub main](https://github.com/pingroom/cli/tree/main) for these commands.
+The npm 0.19.0 release lacks them. If your runtime requires a pinned version
+without these commands, keep the pin and use [Billing](https://pingroom.io/app/billing).
+
+Confirm the public User ID from Profile or MCP
+`connection_info` → `owner.id`. Only this connected account gets Pro. Check that
+it's the account that needs the upgrade and that it doesn't already have Pro.
+
+Get the payer's consent to **$9.99 USD monthly** or **$49.99 USD yearly**,
+renewing until canceled. Use the chosen interval and replace `PUBLIC_USER_ID`.
+
 ```bash
-pingroom pro --yearly
-pingroom pro --monthly --json
+pingroom pro --monthly --user PUBLIC_USER_ID --json
+pingroom pro --yearly --user PUBLIC_USER_ID --json
 ```
 
-Requires a CLI newer than 0.19.0. Prints a Stripe payment link that starts
-PingRoom Pro for the human who authorized the current connection. The command
-charges nothing: whoever opens the link and pays starts the subscription, and
-it always belongs to the connected account. Run it only when that person asks
-for Pro, then give them the link (stdout carries the link alone; `--json`
-adds `price`, `currency`, `expires_at` and `is_pro`). Pay on the page yourself
-only with a payment method they authorised for this. The link works for 24
-hours and running the command again prints the same one. Pro starts within
-seconds of the payment. Exit 1 means no link: the account already pays for Pro
-on the web, has no email address yet, or web payments are off. On
-`insufficient_scope`, reconnect; `pingroom:full` includes
-`pingroom:account:write`.
+These calls charge nothing. Send the Stripe Checkout `url` privately to the
+payer. The same plan reuses an open link for up to 24 hours. Switching plans
+closes the old link. Use a paired CLI with `pingroom:account:write`.
+
+If the payer asks you to subscribe, use Chrome and a signed-in Stripe Link CLI
+(`@stripe/link-cli`) on their machine. This also needs account read access and
+the production API. Use `--yearly` instead of `--monthly` for annual billing.
+
+```bash
+pingroom pro --monthly --link --user PUBLIC_USER_ID --json
+```
+
+Read one JSON event per line. Keep the process running. On `approval_required`,
+send `approval_url` privately for the payer to approve the first charge and
+renewals. Have them finish any review or bank verification in Chrome. Stop on
+denial. If Link is unavailable before approval, offer a regular checkout link
+without `--link`. Never ask for card details, verification codes or payment tokens.
+
+Confirm `active`, `already_pro` or MCP `get_profile.is_pro` before resuming a
+blocked task. For an uncertain result, check Link and
+[Billing](https://pingroom.io/app/billing) before retrying. The payer can
+manage or cancel their subscription in Billing.
 
 ## Sending pings
 
