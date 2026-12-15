@@ -455,7 +455,10 @@ pingroom metric set --webhook-url "$PINGROOM_WEBHOOK_URL" mrr 12400 --label MRR
   A number is at most 1e15 and keeps four decimals; `percent` takes the
   percentage itself (`12.5`). A word like `NaN` is refused unless you pass
   `--format text`.
-- Repeating the stored value changes nothing and keeps its updated time.
+- Set a goal, status color or stale warning in the app, by webhook or with
+  MCP `set_metric`. A value-only update preserves those options. When
+  `stale_after` is set, keep reporting even if the value stays the same.
+  The report renews the warning timer and leaves the value’s change time alone.
 - Writing needs the connected account to own or administer the room (a member's
   token can only `list`). `metrics_limit_reached` means the room has 8: `delete`
   one. `feature_disabled` means the operator switched room metrics off.

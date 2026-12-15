@@ -691,13 +691,13 @@ Configure several of a room's quick-action slots in one call. Prefer this over r
 
 ## list_metrics  [RI]
 
-List the metrics kept in a room: named values (such as MRR or open tickets) a widget shows, each with its key, label, format, unit, current value and when the value last changed. Also returns the per-room limit. Returns `{metrics: [{key, label, format, unit, value, value_updated_at}], limit}`, oldest first.
+List a room’s metrics in creation order with their limit. Each reading has a key, label, format, unit, value and `value_updated_at`. Optional fields include `goal`, `variant`, `stale_after`, the last distinct numeric `previous_value` and the latest monitored report time `last_reported_at`.
 
   - `invite_code` (string) **(required)**. Room invite code.
 
 ## set_metric  [DI]
 
-Set a room metric's value, creating the metric when the key is new (a room holds at most 8). Sends no ping and no push. Needs a room the account owns or administers. A value equal to the stored one changes nothing and keeps its updated time. A new metric's label defaults to the key and its format to number (for a number) or text (for a string); numbers keep four decimal places. Values are raw: clients format them for the reader. Returns the metric (`201` when it was created).
+Set a reading in a room the account owns or administers. A new key creates a metric up to the room limit of eight. The response contains the metric. A repeated reading renews an enabled warning timer without changing the value’s timestamp. Sends no Ping or push.
 
   - `invite_code` (string) **(required)**. Room invite code.
   - `key` (string) **(required)** — 1–40 chars, `^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$`. Metric key (from list_metrics): 1 to 40 characters, letters, digits, "-" and "_", starting with a letter or digit. Lowercased for you.
@@ -705,6 +705,9 @@ Set a room metric's value, creating the metric when the key is new (a room holds
   - `label` (string) — 1–24 chars. Name shown beside the value (at most 24 characters). Defaults to the key for a new metric.
   - `format` (string: `number` | `currency` | `percent` | `unit` | `text`). How clients show the value: number, currency (needs unit: an ISO 4217 code), percent, unit (needs unit: free text such as ms) or text. Defaults to number or text by the value's type for a new metric.
   - `unit` (string) — 1–8 chars. An ISO 4217 code such as USD for the currency format, short free text such as ms for the unit format. Not allowed for the other formats.
+  - `goal` (number or null). Positive target in the same units as a numeric reading. A new format or unit clears it unless supplied again.
+  - `variant` (string or null). Status color and symbol. Choose `info`, `warn`, `error` or `success`.
+  - `stale_after` (integer or null). Warn after 1–31,536,000 seconds without a report. Omit an option to preserve it or send null to clear it.
 
 ## delete_metric  [DI]
 

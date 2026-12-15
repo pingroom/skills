@@ -461,8 +461,9 @@ A metric is a named value that lives in a room (`mrr`, labelled "MRR", USD,
 12400) for a phone widget to show. Setting one sends **no ping and no push**,
 so it is the right tool for a number that changes often.
 `list_metrics { invite_code }` returns `{ metrics: [{ key, label, format, unit,
-value, value_updated_at }], limit: 8 }`. `set_metric { invite_code, key, value,
-label?, format?, unit? }` sets a value and creates the metric when the key is
+value, value_updated_at, goal?, variant?, stale_after?, previous_value?,
+last_reported_at? }], limit: 8 }`. `set_metric { invite_code, key, value,
+label?, format?, unit?, goal?, variant?, stale_after? }` sets a value and creates the metric when the key is
 new (a room holds at most 8: `422 metrics_limit_reached`); `delete_metric
 { invite_code, key }` removes one.
 - `key` is 1–40 characters of letters, digits, `-` and `_` (lowercased for
@@ -476,8 +477,17 @@ new (a room holds at most 8: `422 metrics_limit_reached`); `delete_metric
   ("$12,400"); the phone does that for the reader's locale. `percent` takes the
   percentage itself (`12.5`, not `0.125`).
 - Writing needs the human to own or administer the room (a member's agent can
-  only read). Repeating the stored value changes nothing, so its updated time
-  stays truthful.
+  only read).
+- A positive numeric `goal` uses the same units as the value. `previous_value`
+  is the previous distinct number. Changing format or unit resets the comparison
+  and clears the goal unless the request supplies a new one.
+- Set `variant` to `info`, `warn`, `error` or `success`. Set `stale_after` to
+  1–31,536,000 whole seconds. Omit these options to preserve them or use
+  `null` to clear them. A repeated reading refreshes `last_reported_at` when
+  the timer is enabled. Only a changed reading moves `value_updated_at`.
+- For a monitor reporting every five minutes, use `set_metric` with
+  `{ invite_code, key: "uptime", format: "percent", value: 99.98, stale_after: 900 }`.
+  Send the actual percentage on every report, including repeats.
 
 ### Members, rooms, schedules and the human's profile
 Everything here acts **as your human**: an invitation, a removal, a rename or a

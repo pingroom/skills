@@ -232,6 +232,26 @@ Invalid, expired, or previously used codes fail. On `insufficient_scope`,
 reconnect the credential to authorize code redemption; `pingroom:full` includes
 `pingroom:codes:redeem`. Do not retry a rejected code in a loop.
 
+## Get a payment link for PingRoom Pro
+
+```bash
+pingroom pro --yearly
+pingroom pro --monthly --json
+```
+
+Requires a CLI newer than 0.19.0. Prints a Stripe payment link that starts
+PingRoom Pro for the human who authorized the current connection. The command
+charges nothing: whoever opens the link and pays starts the subscription, and
+it always belongs to the connected account. Run it only when that person asks
+for Pro, then give them the link (stdout carries the link alone; `--json`
+adds `price`, `currency`, `expires_at` and `is_pro`). Pay on the page yourself
+only with a payment method they authorised for this. The link works for 24
+hours and running the command again prints the same one. Pro starts within
+seconds of the payment. Exit 1 means no link: the account already pays for Pro
+on the web, has no email address yet, or web payments are off. On
+`insufficient_scope`, reconnect; `pingroom:full` includes
+`pingroom:account:write`.
+
 ## Sending pings
 
 ```bash
@@ -478,11 +498,13 @@ opposite: it takes an emoji.
 ```bash
 pingroom rooms icons                                  # browse the icon catalog
 pingroom rooms list|get <code>
-pingroom rooms create -n "Deploys" --icon bell --color "#e33122"
+pingroom rooms create -n "Deploys" --icon bell --color "#e33122"   # starts with its Pings hidden until its first Quick Ping is set
 pingroom rooms create -n "Status" --icon globe --color "#0391fe" --public --handle status
 pingroom rooms create -n "Meetup" --icon globe --color "#0391fe" --public --handle meetup \
   --location "25.2048,55.2708" --location-name "Dubai Mall"   # listed in nearby discovery
 pingroom rooms join <code>
+pingroom rooms update <code> --hide-pings true      # apps show the room as its feed alone: no Quick Pings,
+                                                      # Custom Ping or Live update button; sends still arrive. false undoes it
 
 pingroom webhooks list --room CODE
 pingroom webhooks create --room CODE --name "CI" --action 2   # secret URL printed ONCE — store it
@@ -555,7 +577,10 @@ pingroom metric set --webhook-url "$PINGROOM_WEBHOOK_URL" mrr 12400 --label MRR
   A number is at most 1e15 and keeps four decimals; `percent` takes the
   percentage itself (`12.5`). A word like `NaN` is refused unless you pass
   `--format text`.
-- Repeating the stored value changes nothing and keeps its updated time.
+- Set a goal, status color or stale warning in the app, by webhook or with
+  MCP `set_metric`. A value-only update preserves those options. When
+  `stale_after` is set, keep reporting even if the value stays the same.
+  The report renews the warning timer and leaves the value’s change time alone.
 - Writing needs the connected account to own or administer the room (a member's
   token can only `list`). `metrics_limit_reached` means the room has 8: `delete`
   one. `feature_disabled` means the operator switched room metrics off.
